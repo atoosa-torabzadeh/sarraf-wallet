@@ -1,0 +1,57 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@font-face {
+  font-family: "IRANYekan";
+  src:
+    url("./assets/font/IRANYekanX-Medium.woff") format("woff"),
+    url("./assets/font/IRANYekanX-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+}
+
+@theme {
+  /* پس‌زمینه‌ها */
+  --color-app: #f6f7f9;
+  --color-card: #ffffff;
+  --color-muted: #f1f5f9;
+  --color-line: #e2e8f0;
+
+  /* متن‌ها */
+  --color-main: #0f172a;
+  --color-dim: #64748b;
+
+  /* رنگ‌های معنایی */
+  --color-brand: #0ea5a4;
+  --color-profit: #16a34a;
+  --color-warn: #f59e0b;
+  --color-primary: #f59e0b;
+  --color-primary-hover: #d97706;
+  --color-danger: #ef4444;
+  --color-success: #10b981;
+  --color-loss: #f885c2;
+}
+
+.dark {
+  --color-app: #0b1120;
+  --color-card: #1e2535;
+  --color-muted: #1e293b;
+  --color-line: #1f2937;
+  --color-main: #dde5ee;
+  --color-dim: #94a3b8;
+  --color-brand: #2dd4bf;
+  --color-profit: #63c184;
+  --color-warn: #fbbf24;
+  --color-primary: #fbbf24;
+  --color-primary-hover: #f59e0b;
+  --color-danger: #791f1f;
+  --color-success: #0a5a3b;
+  --color-loss: #f871c2;
+}
+
+@layer base {
+  body {
+    font-family: "IRANYekan", sans-serif;
+    direction: rtl;
+    @apply transition-colors duration-300; /* برای نرم شدن تغییر رنگ کل صفحه */
+  }
+}
