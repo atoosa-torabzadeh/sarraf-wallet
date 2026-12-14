@@ -22,7 +22,10 @@ export default function Navbar() {
             />
           </Link>
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm sm:text-base">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm sm:text-base">
+            <Link className="whitespace-nowrap hover:text-brand" to="/market">
+             خرید ارز و سکه
+            </Link>
             <Link className="whitespace-nowrap hover:text-brand" to="/wallet">
               کیف پول
             </Link>

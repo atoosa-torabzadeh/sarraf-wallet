@@ -8,6 +8,8 @@ import History from "./pages/History";
 import Wallet from "./pages/wallet";
 import Setting from "./pages/Setting";
 import ProtectedRoute from "./components/protectedRout";
+import CurrencyDetail from "./pages/currencyDetail";
+import Market from "./pages/market";
 
 function App() {
   return (
@@ -29,12 +31,11 @@ function App() {
             >
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/wallet" element={<Wallet />} />
-              <Route
-                path="/transaction"
-                element={<AddTransaction />}
-              />
+              <Route path="/transaction" element={<AddTransaction />} />
               <Route path="/history" element={<History />} />
               <Route path="/setting" element={<Setting />} />
+              <Route path="/market" element={<Market/>} /> 
+              <Route path="/market/:currency" element={<CurrencyDetail />} />
             </Route>
           </Route>
         </Routes>

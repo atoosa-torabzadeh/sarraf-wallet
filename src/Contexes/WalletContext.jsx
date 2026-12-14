@@ -67,17 +67,45 @@ function WalletReducer(state, action) {
     // خرید ارز: کسر تومان و افزایش موجودی ارز انتخاب‌شده
     case "BUY_CURRENCY": {
       const { currency, amount, totalCost } = action.payload;
+
       const currentIRT = Number(state.balances?.IRT) || 0;
       const currentCurrency = Number(state.balances?.[currency]) || 0;
 
+      const cost = Number(totalCost) || 0;
+      const currencyAmount = Number(amount) || 0;
+
+      // جلوگیری از خرید نامعتبر یا منفی شدن موجودی
+      if (cost <= 0 || currencyAmount <= 0 || currentIRT < cost) {
+        return state;
+      }
+
+      const transactions = Array.isArray(state.transactions)
+        ? state.transactions
+        : [];
+
+      const newTransaction = {
+        id: Date.now(),
+        title: `خرید ${currency}`,
+        amount: cost,
+        currencyAmount: currencyAmount,
+        currencySymbol: currency,
+        type: "buy",
+        category: "خرید ارز",
+        date: new Date().toLocaleDateString("fa-IR"),
+      };
+
       updatedState = {
         ...state,
+
         balances: {
           ...state.balances,
-          IRT: currentIRT - Number(totalCost),
-          [currency]: currentCurrency + Number(amount),
+          IRT: currentIRT - cost,
+          [currency]: currentCurrency + currencyAmount,
         },
+
+        transactions: [newTransaction, ...transactions],
       };
+
       break;
     }
 
@@ -94,22 +122,59 @@ function WalletReducer(state, action) {
       break;
     }
 
-    // حذف تراکنش با شناسه
+    // حذف تراکنش با شناسه و بازگرداندن اثر مالی
+    // حذف تراکنش با شناسه و به‌روزرسانی دقیق دارایی‌ها
     case "DELETE_TRANSACTION": {
       const transactions = Array.isArray(state.transactions)
         ? state.transactions
         : [];
 
+      const targetTransaction = transactions.find(
+        (item) => item.id === action.payload,
+      );
+
+      if (!targetTransaction) {
+        return state;
+      }
+
+      // ۱. حذف تراکنش از لیست
+      const remainingTransactions = transactions.filter(
+        (item) => item.id !== action.payload,
+      );
+
+      let newBalances = { ...state.balances };
+      const currentIRT = Number(state.balances?.IRT) || 0;
+      const amount = Number(targetTransaction.amount) || 0;
+
+      // ۲. برگرداندن پول تومان بر اساس نوع تراکنش
+      if (
+        targetTransaction.type === "buy" ||
+        targetTransaction.type === "expense"
+      ) {
+        newBalances.IRT = currentIRT + amount;
+      } else if (targetTransaction.type === "income") {
+        newBalances.IRT = Math.max(0, currentIRT - amount);
+      }
+
+      // ۳. اگر خرید بود: مقدار آن ارز را دقیقاً بر اساس خرید‌های باقی‌مانده محاسبه کن
+      // اگر تراکنش دیگری از این ارز نبود، موجودی‌اش دقیقاً صفر می‌شود
+      if (
+        targetTransaction.type === "buy" &&
+        targetTransaction.currencySymbol
+      ) {
+        const symbol = targetTransaction.currencySymbol;
+
+        const totalRemainingCurrency = remainingTransactions
+          .filter((t) => t.type === "buy" && t.currencySymbol === symbol)
+          .reduce((sum, t) => sum + (Number(t.currencyAmount) || 0), 0);
+
+        newBalances[symbol] = totalRemainingCurrency;
+      }
+
       updatedState = {
         ...state,
-        transactions: transactions.filter((item) => item.id !== action.payload),
-      };
-      break;
-    }
-    case "SET_BUDGET": {
-      updatedState = {
-        ...state,
-        monthlyBudget: Number(action.payload) || 0,
+        balances: newBalances,
+        transactions: remainingTransactions,
       };
       break;
     }
@@ -142,6 +207,15 @@ function WalletReducer(state, action) {
       updatedState = {
         ...state,
         isLoggedIn: false,
+      };
+      break;
+    }
+    case "SET_BUDGET": {
+      const budget = Number(action.payload);
+
+      updatedState = {
+        ...state,
+        monthlyBudget: Number.isFinite(budget) && budget > 0 ? budget : 0,
       };
       break;
     }
