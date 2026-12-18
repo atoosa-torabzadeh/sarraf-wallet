@@ -7,15 +7,23 @@ import {
   Coins,
   CreditCard,
   TrendingUp,
+  X,
+  CheckCircle2,
 } from "lucide-react";
 
 export default function Wallet() {
   const { state, dispatch } = useContext(WalletContext);
+
   const [chargeAmount, setChargeAmount] = useState("");
   const [marketData, setMarketData] = useState([]);
   const [errorMsg, setErrorMsg] = useState("");
 
-  // دریافت داده‌ها و تخت کردن تمام دسته‌بندی‌ها دقیقاً مثل کامپوننت جزئیات
+  // استیت‌های مربوط به مودال فروش آنی
+  const [sellingAsset, setSellingAsset] = useState(null);
+  const [sellPercent, setSellPercent] = useState(25);
+  const [sellError, setSellError] = useState("");
+
+  // دریافت اطلاعات بازار
   useEffect(() => {
     let isMounted = true;
     async function fetchMarket() {
@@ -37,13 +45,18 @@ export default function Wallet() {
     };
   }, []);
 
-  // یافتن نام فارسی از روی symbol و فیلد name_fa
+  // نام فارسی ارز
   const getPersianName = (key) => {
     if (!key) return "";
     if (key === "IRT") return "تومان";
-
     const found = marketData.find((item) => item.symbol === key);
     return found?.name_fa || key;
+  };
+
+  // دریافت قیمت ارز به تومان از داده‌های بازار
+  const getAssetPrice = (key) => {
+    const found = marketData.find((item) => item.symbol === key);
+    return Number(found?.price_irt ?? found?.price ?? found?.irt_price) || 0;
   };
 
   // افزایش موجودی تومان
@@ -77,10 +90,56 @@ export default function Wallet() {
   const balances = state?.balances || {};
   const irtBalance = Number(balances.IRT) || 0;
 
-  // دارایی‌های خریداری‌شده (غیر از تومان و موجودی بزرگ‌تر از صفر)
+  // لیست دارایی‌های دارای موجودی
   const assetList = Object.entries(balances).filter(
-    ([key, val]) => key !== "IRT" && Number(val) > 0,
+    ([key, val]) => key !== "IRT" && Number(val) > 0
   );
+
+  // محاسبات فروش آنی بر اساس درصد
+  const selectedBalance = sellingAsset ? Number(balances[sellingAsset]) || 0 : 0;
+  const selectedAmount = selectedBalance * (sellPercent / 100);
+  const selectedPrice = sellingAsset ? getAssetPrice(sellingAsset) : 0;
+  const sellValueIrt = Math.round(selectedAmount * selectedPrice);
+
+  const openSellDialog = (key) => {
+    setSellingAsset(key);
+    setSellPercent(25);
+    setSellError("");
+  };
+
+  const closeSellDialog = () => {
+    setSellingAsset(null);
+    setSellError("");
+  };
+
+  // ثبت نهایی فروش با استفاده از SELL_CURRENCY موجود در کانتکست
+  const handleSell = () => {
+    if (!sellingAsset || selectedAmount <= 0) {
+      setSellError("مقدار فروش معتبر نیست.");
+      return;
+    }
+
+    if (selectedPrice <= 0) {
+      setSellError("قیمت لحظه‌ای این دارایی در دسترس نیست.");
+      return;
+    }
+
+    if (selectedAmount > selectedBalance) {
+      setSellError("موجودی شما کافی نیست.");
+      return;
+    }
+
+    dispatch({
+      type: "SELL_CURRENCY",
+      payload: {
+        currency: sellingAsset,
+        amount: selectedAmount,
+        totalIncome: sellValueIrt,
+      },
+    });
+
+    closeSellDialog();
+  };
 
   return (
     <div className="w-full max-w-7xl mx-auto p-4 sm:p-6 space-y-6 overflow-x-hidden">
@@ -104,7 +163,7 @@ export default function Wallet() {
         </div>
       </div>
 
-      {/* بخش پایینی: فرم شارژ و لیست دارایی‌ها */}
+      {/* بخش فرم شارژ و دارایی‌ها */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* فرم شارژ حساب */}
         <div className="lg:col-span-1 bg-card rounded-3xl p-6 shadow-sm border border-line flex flex-col justify-between">
@@ -172,7 +231,7 @@ export default function Wallet() {
           </div>
         </div>
 
-        {/* کارت لیست دارایی‌ها */}
+        {/* لیست دارایی‌ها */}
         <div className="lg:col-span-2 bg-card rounded-3xl p-6 shadow-sm border border-line">
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-2">
@@ -201,29 +260,38 @@ export default function Wallet() {
                 return (
                   <div
                     key={key}
-                    className="p-4 rounded-2xl border border-line bg-muted flex items-center justify-between hover:border-primary transition"
+                    className="p-4 rounded-2xl border border-line bg-muted flex flex-col justify-between gap-3 hover:border-primary transition"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-card text-brand flex items-center justify-center font-bold text-sm border border-line">
-                        {key.substring(0, 3).toUpperCase()}
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-card text-brand flex items-center justify-center font-bold text-sm border border-line">
+                          {key.substring(0, 3).toUpperCase()}
+                        </div>
+                        <div>
+                          <div className="text-sm font-bold text-main">
+                            {faTitle}
+                          </div>
+                          <div className="text-xs text-dim uppercase">
+                            {key}
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        {/* نام فارسی در بالا */}
-                        <div className="text-sm font-bold text-main">
-                          {faTitle}
+                      <div className="text-left">
+                        <div className="text-sm font-extrabold text-main">
+                          {Number(amount).toLocaleString("fa-IR")}
                         </div>
-                        {/* کد نماد انگلیسی در پایین */}
-                        <div className="text-xs text-dim uppercase">
-                          {key}
-                        </div>
+                        <div className="text-xs text-dim">واحد</div>
                       </div>
                     </div>
-                    <div className="text-left">
-                      <div className="text-sm font-extrabold text-main">
-                        {Number(amount).toLocaleString("fa-IR")}
-                      </div>
-                      <div className="text-xs text-dim">واحد</div>
-                    </div>
+
+                    {/* دکمه فروش آنی */}
+                    <button
+                      type="button"
+                      onClick={() => openSellDialog(key)}
+                      className="w-full mt-2 py-2 rounded-xl bg-card hover:bg-danger hover:text-white border border-line text-xs font-bold text-main transition cursor-pointer"
+                    >
+                      فروش آنی
+                    </button>
                   </div>
                 );
               })}
@@ -231,6 +299,95 @@ export default function Wallet() {
           )}
         </div>
       </div>
+
+      {/* پنجره مودال فروش آنی */}
+      {sellingAsset && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={closeSellDialog}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-md rounded-3xl border border-line bg-card p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-bold text-main">
+                فروش آنی {getPersianName(sellingAsset)} ({sellingAsset})
+              </h3>
+              <button
+                type="button"
+                onClick={closeSellDialog}
+                className="p-1 rounded-xl text-dim hover:bg-muted transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-dim mb-4">
+              موجودی در دسترس:{" "}
+              <span className="font-bold text-main">
+                {selectedBalance.toLocaleString("fa-IR")}
+              </span>{" "}
+              واحد
+            </p>
+
+            {/* دکمه‌های درصد فروش */}
+            <div className="grid grid-cols-4 gap-2 mb-4">
+              {[25, 50, 75, 100].map((percent) => (
+                <button
+                  key={percent}
+                  type="button"
+                  onClick={() => {
+                    setSellPercent(percent);
+                    if (sellError) setSellError("");
+                  }}
+                  className={`py-2 rounded-xl text-xs font-bold transition cursor-pointer border ${
+                    sellPercent === percent
+                      ? "bg-primary border-primary text-white"
+                      : "bg-muted border-line text-main hover:border-primary"
+                  }`}
+                >
+                  {percent === 100 ? "کل دارایی" : `${percent}٪`}
+                </button>
+              ))}
+            </div>
+
+            {/* پیش‌نمایش جزئیات معامله */}
+            <div className="rounded-2xl bg-muted border border-line p-3 space-y-2 text-xs">
+              <div className="flex justify-between items-center text-dim">
+                <span>مقدار کسر از دارایی:</span>
+                <span className="font-bold text-main">
+                  {selectedAmount.toLocaleString("fa-IR")} واحد
+                </span>
+              </div>
+              <div className="flex justify-between items-center text-dim">
+                <span>مبلغ واریزی به کیف پول:</span>
+                <span className="font-bold text-success text-sm">
+                  {sellValueIrt.toLocaleString("fa-IR")} تومان
+                </span>
+              </div>
+            </div>
+
+            {sellError && (
+              <p className="text-danger text-xs mt-3 font-medium">
+                {sellError}
+              </p>
+            )}
+
+            {/* دکمه تایید */}
+            <button
+              type="button"
+              onClick={handleSell}
+              className="w-full mt-5 flex items-center justify-center gap-2 py-3 rounded-2xl bg-danger hover:opacity-90 text-white font-bold text-sm transition shadow-lg cursor-pointer"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>تأیید و دریافت تومان</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
