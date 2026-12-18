@@ -12,6 +12,7 @@ export default function History() {
     { value: "income", label: "درآمد" },
     { value: "expense", label: "هزینه" },
     { value: "buy", label: "خرید ارز" },
+    { value: "sell", label: "فروش ارز" },
   ];
 
   const filteredTransactions = transactions.filter((item) => {
@@ -36,6 +37,11 @@ export default function History() {
           label: "خرید ارز",
           className: "bg-amber-50 text-amber-600 border border-amber-200",
         };
+      case "sell":
+        return {
+          label: "فروش ارز",
+          className: "bg-blue-50 text-blue-600 border border-blue-200",
+        };
       default:
         return {
           label: "نامشخص",
@@ -52,17 +58,17 @@ export default function History() {
   };
 
   return (
-    <section className="mt-6 flex flex-col gap-6" dir="rtl">
-      <h2 className="text-xl font-bold text-slate-900">تاریخچه تراکنش‌ها</h2>
+    <section className="mt-6 flex flex-col gap-6 max-w-2xl mx-auto px-3 sm:px-4 w-full" dir="rtl">
+      <h2 className="text-lg sm:text-xl font-bold text-slate-900">تاریخچه تراکنش‌ها</h2>
 
-      {/* دکمه‌های فیلتر وسط‌چین */}
-      <div className="flex flex-wrap justify-center gap-2">
+      {/* دکمه‌های فیلتر ریسپانسیو و اسکرول‌پذیر در نمایشگرهای کوچک */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none sm:flex-wrap sm:justify-center">
         {filters.map((item) => (
           <button
             key={item.value}
             type="button"
             onClick={() => setFilter(item.value)}
-            className={`rounded-xl px-5 py-2 text-sm font-semibold transition ${
+            className={`whitespace-nowrap rounded-xl px-3.5 py-1.5 sm:px-5 sm:py-2 text-xs sm:text-sm font-semibold transition cursor-pointer ${
               filter === item.value
                 ? "bg-amber-500 text-white shadow-sm"
                 : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
@@ -73,7 +79,7 @@ export default function History() {
         ))}
       </div>
 
-      {/* فهرست تراکنش‌ها با گرید ستونی منظم */}
+      {/* فهرست تراکنش‌ها */}
       <div className="flex flex-col gap-3">
         {filteredTransactions.length === 0 ? (
           <p className="rounded-xl border border-slate-200 bg-white py-8 text-center text-sm text-slate-500">
@@ -86,44 +92,44 @@ export default function History() {
             return (
               <div
                 key={item.id}
-                className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300"
               >
-                {/* بخش راست: عنوان */}
-                <div className="min-w-0 flex-1">
+                {/* ردیف بالا در موبایل / بخش راست در دسکتاپ: عنوان و برچسب */}
+                <div className="flex items-center justify-between sm:justify-start gap-3 min-w-0">
                   <span
-                    className="block truncate font-semibold text-slate-800"
+                    className="font-bold text-sm sm:text-base text-slate-800 truncate"
                     title={item.title || ""}
                   >
                     {item.title ||
                       (item.type === "buy" && item.currency
                         ? `خرید ${item.currency}`
+                        : item.type === "sell" && item.currency
+                        ? `فروش ${item.currency}`
                         : "بدون عنوان")}
                   </span>
-                </div>
 
-                {/* بخش وسط: نشانگر نوع تراکنش با رنگ اختصاصی و عرض ثابت برای جلوگیری از جلو و عقب شدن */}
-                <div className="flex w-32 shrink-0 justify-center">
                   <span
-                    className={`rounded-lg px-3 py-1 text-xs font-medium ${badge.className}`}
+                    className={`rounded-lg px-2.5 py-0.5 text-xs font-medium shrink-0 ${badge.className}`}
                   >
                     {badge.label}
                   </span>
                 </div>
 
-                {/* بخش چپ: مبلغ و دکمه حذف تراز شده */}
-                <div className="flex shrink-0 items-center justify-end gap-4 min-w-[150px]">
-                  <span className="text-sm font-bold text-slate-900 dir-ltr text-left">
-                    {Number(item.amount || 0).toLocaleString("fa-IR")} تومان
-                  </span>
+                {/* ردیف پایین در موبایل / بخش چپ در دسکتاپ: مبلغ و دکمه حذف */}
+                <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                  <div className="text-xs sm:text-sm font-bold text-slate-900 font-mono">
+                    {Number(item.amount || 0).toLocaleString("fa-IR")}{" "}
+                    <span className="text-[11px] font-normal text-slate-500">تومان</span>
+                  </div>
 
                   <button
                     type="button"
                     onClick={() => handleDelete(item.id)}
                     aria-label="حذف تراکنش"
                     title="حذف تراکنش"
-                    className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"
                   >
-                    <Trash2 size={18} />
+                    <Trash2 size={16} />
                   </button>
                 </div>
               </div>

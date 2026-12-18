@@ -108,6 +108,8 @@ function WalletReducer(state, action) {
 
       break;
     }
+    //فروش ارز:کسر موجودی ارز و افزایش موجودی تومان
+    // فروش ارز: کسر موجودی ارز و افزایش موجودی تومان
 
     // افزودن تراکنش جدید
     case "ADD_TRANSACTION": {
@@ -122,8 +124,7 @@ function WalletReducer(state, action) {
       break;
     }
 
-    // حذف تراکنش با شناسه و بازگرداندن اثر مالی
-    // حذف تراکنش با شناسه و به‌روزرسانی دقیق دارایی‌ها
+    // حذف تراکنش با بازگرداندن اثر آن در بخش درست
     case "DELETE_TRANSACTION": {
       const transactions = Array.isArray(state.transactions)
         ? state.transactions
@@ -133,49 +134,109 @@ function WalletReducer(state, action) {
         (item) => item.id === action.payload,
       );
 
+      // اگر تراکنش پیدا نشد، هیچ تغییری نده
       if (!targetTransaction) {
         return state;
       }
 
-      // ۱. حذف تراکنش از لیست
+      const amount = Number(targetTransaction.amount) || 0;
+      const symbol = targetTransaction.currencySymbol;
+      const currencyAmount = Number(targetTransaction.currencyAmount) || 0;
+
+      // کپی موجودی‌ها؛ فقط خرید و فروش مجازند آن را تغییر دهند
+      const newBalances = { ...state.balances };
+      const currentIRT = Number(state.balances?.IRT) || 0;
+
+      // حذف فروش: تومان دریافتی باید از کیف پول کم شود
+      // و ارز فروخته‌شده به کیف برگردد
+      if (targetTransaction.type === "sell") {
+        if (currentIRT < amount) {
+          return state;
+        }
+
+        newBalances.IRT = currentIRT - amount;
+
+        if (symbol && currencyAmount > 0) {
+          const currentCurrency = Number(newBalances[symbol]) || 0;
+          newBalances[symbol] = currentCurrency + currencyAmount;
+        }
+      }
+
+      // حذف خرید: تومان خرج‌شده به کیف برگردد
+      // و ارز خریداری‌شده از کیف کم شود
+      else if (targetTransaction.type === "buy") {
+        const currentCurrency = Number(newBalances[symbol]) || 0;
+
+        if (symbol && currentCurrency < currencyAmount) {
+          return state;
+        }
+
+        newBalances.IRT = currentIRT + amount;
+
+        if (symbol && currencyAmount > 0) {
+          newBalances[symbol] = currentCurrency - currencyAmount;
+        }
+      }
+
+      // برای income و expense موجودی کیف پول را تغییر نمی‌دهیم.
+      // حذف از transactions کافی است؛ داشبورد از همان لیست محاسبه می‌شود.
+
       const remainingTransactions = transactions.filter(
         (item) => item.id !== action.payload,
       );
-
-      let newBalances = { ...state.balances };
-      const currentIRT = Number(state.balances?.IRT) || 0;
-      const amount = Number(targetTransaction.amount) || 0;
-
-      // ۲. برگرداندن پول تومان بر اساس نوع تراکنش
-      if (
-        targetTransaction.type === "buy" ||
-        targetTransaction.type === "expense"
-      ) {
-        newBalances.IRT = currentIRT + amount;
-      } else if (targetTransaction.type === "income") {
-        newBalances.IRT = Math.max(0, currentIRT - amount);
-      }
-
-      // ۳. اگر خرید بود: مقدار آن ارز را دقیقاً بر اساس خرید‌های باقی‌مانده محاسبه کن
-      // اگر تراکنش دیگری از این ارز نبود، موجودی‌اش دقیقاً صفر می‌شود
-      if (
-        targetTransaction.type === "buy" &&
-        targetTransaction.currencySymbol
-      ) {
-        const symbol = targetTransaction.currencySymbol;
-
-        const totalRemainingCurrency = remainingTransactions
-          .filter((t) => t.type === "buy" && t.currencySymbol === symbol)
-          .reduce((sum, t) => sum + (Number(t.currencyAmount) || 0), 0);
-
-        newBalances[symbol] = totalRemainingCurrency;
-      }
 
       updatedState = {
         ...state,
         balances: newBalances,
         transactions: remainingTransactions,
       };
+
+      break;
+    }
+    // فروش ارز: کسر موجودی ارز و افزایش موجودی تومان
+    case "SELL_CURRENCY": {
+      const { currency, amount, totalIncome } = action.payload;
+
+      const currentIRT = Number(state.balances?.IRT) || 0;
+      const currentCurrency = Number(state.balances?.[currency]) || 0;
+
+      const income = Number(totalIncome) || 0;
+      const currencyAmount = Number(amount) || 0;
+
+      // جلوگیری از فروش نامعتبر یا فروش بیش از موجودی ارز
+      if (
+        income <= 0 ||
+        currencyAmount <= 0 ||
+        currentCurrency < currencyAmount
+      ) {
+        return state;
+      }
+
+      const transactions = Array.isArray(state.transactions)
+        ? state.transactions
+        : [];
+
+      const newTransaction = {
+        id: Date.now(),
+        title: `فروش ${currency}`,
+        amount: income,
+        currencyAmount: currencyAmount,
+        currencySymbol: currency,
+        type: "sell",
+        category: "فروش ارز",
+        date: new Date().toLocaleDateString("fa-IR"),
+      };
+
+      updatedState = {
+        ...state,
+        balances: {
+          ...state.balances,
+          IRT: currentIRT + income,
+          [currency]: currentCurrency - currencyAmount,
+        },
+        transactions: [newTransaction, ...transactions],
+      };
+
       break;
     }
 
